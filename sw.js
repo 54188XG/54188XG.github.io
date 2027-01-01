@@ -1,5 +1,5 @@
 /* 小圈子 PWA Service Worker：页面走网络优先（避免旧 HTML 缓存），静态资源缓存优先 */
-const CACHE_VERSION = "xlq-v2";
+const CACHE_VERSION = "xlq-v3";
 const CORE = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -58,6 +58,26 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(() => caches.match("/"));
+    }),
+  );
+});
+
+// 系统通知点击：优先聚焦已打开的同源窗口并跳到目标路径，没有就新开一个
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const target = typeof data.url === "string" ? data.url : "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (client.url && new URL(client.url).origin === self.location.origin) {
+          if (typeof client.navigate === "function") {
+            return client.navigate(target).then(() => client.focus());
+          }
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
     }),
   );
 });
